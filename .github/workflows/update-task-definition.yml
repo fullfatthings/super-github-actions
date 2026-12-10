@@ -40,19 +40,24 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Download and clean task definition
+        env:
+          TASK_DEFINITION_FAMILY: ${{ inputs.task-definition-family }}
         run: >
-          aws ecs describe-task-definition --task-definition ${{ inputs.task-definition-family }} --query taskDefinition
+          aws ecs describe-task-definition --task-definition "$TASK_DEFINITION_FAMILY" --query taskDefinition
           | jq -r 'del(.taskDefinitionArn, .requiresAttributes, .compatibilities, .revision, .status, .registeredAt, .registeredBy)'
           > task-definition.json
 
       - name: Render task definition
+        env:
+          IMAGE_LIST: ${{ inputs.images }}
+          REGISTRY: ${{ steps.ecr-login.outputs.registry }}
         run: |
-          IFS=";" read -a IMAGES <<< "${{ inputs.images }}"
+          IFS=";" read -a IMAGES <<< "$IMAGE_LIST"
           for image in "${IMAGES[@]}"
           do
-            FULL_IMAGE="${{ steps.ecr-login.outputs.registry }}/$image"
+            FULL_IMAGE="$REGISTRY/$image"
             REPOSITORY=${FULL_IMAGE%:*}
-            jq ".containerDefinitions[] |= if (.image | startswith(\"$REPOSITORY\")) then (.image = \"$FULL_IMAGE\") else . end" task-definition.json > new-task-definition.json
+            jq --arg repo "$REPOSITORY" --arg image "$FULL_IMAGE" '.containerDefinitions[] |= if (.image | startswith($repo)) then (.image = $image) else . end' task-definition.json > new-task-definition.json
             mv new-task-definition.json task-definition.json
           done
 
