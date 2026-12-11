@@ -30,6 +30,9 @@ permissions:
 jobs:
   update-background-service:
     runs-on: ubuntu-26.04
+    env:
+      TASK_DEFINITION_FAMILY: ${{ inputs.task-definition-family }}
+      IMAGE_LIST: ${{ inputs.images }}
 
     steps:
       - name: Configure AWS credentials
@@ -43,8 +46,6 @@ jobs:
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Download and clean task definition
-        env:
-          TASK_DEFINITION_FAMILY: ${{ inputs.task-definition-family }}
         run: >
           aws ecs describe-task-definition --task-definition "$TASK_DEFINITION_FAMILY" --query taskDefinition
           | jq -r 'del(.taskDefinitionArn, .requiresAttributes, .compatibilities, .revision, .status, .registeredAt, .registeredBy)'
@@ -52,7 +53,6 @@ jobs:
 
       - name: Render task definition
         env:
-          IMAGE_LIST: ${{ inputs.images }}
           REGISTRY: ${{ steps.ecr-login.outputs.registry }}
         run: |
           IFS=";" read -a IMAGES <<< "$IMAGE_LIST"
