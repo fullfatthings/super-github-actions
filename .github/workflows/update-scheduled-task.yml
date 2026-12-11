@@ -20,6 +20,8 @@ permissions:
 jobs:
   update-scheduled-task:
     runs-on: ubuntu-26.04
+    env:
+      TASK_DEFINITION_FAMILY: ${{ inputs.task-definition-family }}
 
     steps:
       - name: Configure AWS credentials
@@ -30,13 +32,13 @@ jobs:
 
       - name: Download task definition
         run: >
-          aws ecs describe-task-definition --task-definition ${{ inputs.task-definition-family }} --query taskDefinition
+          aws ecs describe-task-definition --task-definition "$TASK_DEFINITION_FAMILY" --query taskDefinition
           > task-definition.json
 
       - name: Download event
-        run: aws events list-targets-by-rule --rule ${{ inputs.task-definition-family }} > event.json
+        run: aws events list-targets-by-rule --rule "$TASK_DEFINITION_FAMILY" > event.json
 
       - name: Update event
         run: |
           jq --arg newDefn "$(jq -r '.taskDefinitionArn' task-definition.json)" '.Targets[0].EcsParameters.TaskDefinitionArn = $newDefn' event.json > new-event.json
-          aws events put-targets --rule ${{ inputs.task-definition-family }} --cli-input-json file://new-event.json
+          aws events put-targets --rule "$TASK_DEFINITION_FAMILY" --cli-input-json file://new-event.json

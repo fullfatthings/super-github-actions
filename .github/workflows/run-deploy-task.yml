@@ -23,6 +23,9 @@ permissions:
 jobs:
   run-deploy-task:
     runs-on: ubuntu-26.04
+    env:
+      CLUSTER: ${{ inputs.cluster }}
+      TASK_DEFINITION_FAMILY: ${{ inputs.task-definition-family }}
 
     steps:
       - name: Configure AWS credentials
@@ -34,8 +37,8 @@ jobs:
       - name: Run updates
         run: >
           aws ecs run-task
-          --cluster ${{ inputs.cluster }}
-          --task-definition ${{ inputs.task-definition-family }}
+          --cluster "$CLUSTER"
+          --task-definition "$TASK_DEFINITION_FAMILY"
           | tee task.json
 
       - name: Wait for updates
@@ -47,7 +50,7 @@ jobs:
             if [ $ATTEMPTS -ne 0 ]; then
               echo "Retrying wait"
             fi
-            OUTPUT=$(aws ecs wait tasks-stopped --cluster ${{ inputs.cluster }} --tasks $(jq -r '.tasks[0].taskArn' task.json))
+            OUTPUT=$(aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks $(jq -r '.tasks[0].taskArn' task.json))
             EXIT_CODE=$?
             ((ATTEMPTS++))
           done
@@ -57,6 +60,6 @@ jobs:
 
       - name: Display update logs
         run: >
-          aws logs tail /ecs/${{ inputs.cluster }}
+          aws logs tail "/ecs/$CLUSTER"
           --format short
-          --log-stream-names ${{ inputs.task-definition-family }}/app/$(jq -r '.tasks[0].taskArn' task.json | cut -d/ -f3)
+          --log-stream-names "$TASK_DEFINITION_FAMILY/app/$(jq -r '.tasks[0].taskArn' task.json | cut -d/ -f3)"
